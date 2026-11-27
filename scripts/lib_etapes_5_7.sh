@@ -135,6 +135,75 @@ Piste suivante -> 07_coffre_final/
 EOF
 }
 
+write_coffre_decoder() {
+  local target="$1"
+  cat >> "$target" <<'EOF'
+decode_xor_hex() {
+  local hex="$1"
+  local key="$2"
+  local out=""
+  local i=0
+  local pairs=$(( ${#hex} / 2 ))
+  local key_len="${#key}"
+  while [ "$i" -lt "$pairs" ]; do
+    local pos=$((i * 2))
+    local k_idx=$((i % key_len))
+    local byte_hex="${hex:pos:2}"
+    local k_char="${key:k_idx:1}"
+    local b_ord=$((16#$byte_hex))
+    local k_ord
+    k_ord="$(printf '%d' "'$k_char")"
+    local plain_ord=$((b_ord ^ k_ord))
+    local hex_char
+    hex_char="$(printf '%02x' "$plain_ord")"
+    out="${out}$(printf "\\x${hex_char}")"
+    i=$((i + 1))
+  done
+  printf '%s' "$out"
+}
+EOF
+}
+
+write_coffre_script() {
+  local target="$1"
+  local expected_hash="$2"
+  local cipher_hex="$3"
+
+  cat > "$target" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+
+EXPECTED_HASH="${expected_hash}"
+CIPHER_HEX="${cipher_hex}"
+
+EOF
+  write_coffre_decoder "$target"
+  cat >> "$target" <<'EOF'
+
+if [ -z "${CLE_ENQUETE:-}" ]; then
+  printf 'Erreur [10] : variable d environnement CLE_ENQUETE absente (pense a export).\n' >&2
+  exit 10
+fi
+
+if [ "$#" -lt 1 ]; then
+  printf 'Erreur [20] : usage -> %s <IP_ATTAQUANT>\n' "$0" >&2
+  exit 20
+fi
+
+combo="${CLE_ENQUETE}:$1"
+actual_hash="$(printf '%s' "$combo" | sha256sum | cut -d' ' -f1)"
+if [ "$actual_hash" != "$EXPECTED_HASH" ]; then
+  printf 'Erreur [30] : combinaison CLE_ENQUETE + IP invalide.\n' >&2
+  exit 30
+fi
+
+flag="$(decode_xor_hex "$CIPHER_HEX" "$combo")"
+printf '\033[1;32m[COFFRE OUVERT]\033[0m Bravo ! Flag 7 : \033[1;33m%s\033[0m\n' "$flag"
+exit 0
+EOF
+  chmod 0644 "$target"
+}
+
 build_etape_7() {
   local root_dir="$1"
   local cle_enquete="$2"
@@ -158,55 +227,5 @@ Pour deverrouiller coffre.sh :
 4. Verifie le code de retour ($?) : 0 = succes, 10/20/30 = diagnostic d'erreur !
 EOF
 
-  cat > "${dir}/coffre.sh" <<EOF
-#!/usr/bin/env bash
-set -euo pipefail
-
-EXPECTED_HASH="${expected_hash}"
-CIPHER_HEX="${cipher_hex}"
-
-decode_xor_hex() {
-  local hex="\$1"
-  local key="\$2"
-  local out=""
-  local i=0
-  local pairs=\$(( \${#hex} / 2 ))
-  local key_len="\${#key}"
-  while [ "\$i" -lt "\$pairs" ]; do
-    local byte_hex="\${hex:\$((i * 2)):2}"
-    local k_char="\${key:\$((i % key_len)):1}"
-    local b_ord=\$((16#\$byte_hex))
-    local k_ord
-    k_ord="\$(printf '%d' "'\$k_char")"
-    local plain_ord=\$((b_ord ^ k_ord))
-    local hex_char
-    hex_char="\$(printf '%02x' "\$plain_ord")"
-    out="\${out}\$(printf "\\\\x\${hex_char}")"
-    i=\$((i + 1))
-  done
-  printf '%s' "\$out"
-}
-
-if [ -z "\${CLE_ENQUETE:-}" ]; then
-  printf 'Erreur [10] : variable d environnement CLE_ENQUETE absente (pense a export).\n' >&2
-  exit 10
-fi
-
-if [ "\$#" -lt 1 ]; then
-  printf 'Erreur [20] : usage -> %s <IP_ATTAQUANT>\n' "\$0" >&2
-  exit 20
-fi
-
-combo="\${CLE_ENQUETE}:\$1"
-actual_hash="\$(printf '%s' "\$combo" | sha256sum | cut -d' ' -f1)"
-if [ "\$actual_hash" != "\$EXPECTED_HASH" ]; then
-  printf 'Erreur [30] : combinaison CLE_ENQUETE + IP invalide.\n' >&2
-  exit 30
-fi
-
-flag="\$(decode_xor_hex "\$CIPHER_HEX" "\$combo")"
-printf '\\033[1;32m[COFFRE OUVERT]\\033[0m Bravo ! Flag 7 : \\033[1;33m%s\\033[0m\\n' "\$flag"
-exit 0
-EOF
-  chmod 0644 "${dir}/coffre.sh"
+  write_coffre_script "${dir}/coffre.sh" "$expected_hash" "$cipher_hex"
 }

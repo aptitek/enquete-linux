@@ -34,9 +34,9 @@ encode_xor_hex() {
   local key_len="${#key}"
   local text_len="${#plaintext}"
   while [ "$i" -lt "$text_len" ]; do
-    local p_char="${plaintext:$i:1}"
+    local p_char="${plaintext:i:1}"
     local k_idx=$((i % key_len))
-    local k_char="${key:$k_idx:1}"
+    local k_char="${key:k_idx:1}"
     local p_ord
     local k_ord
     p_ord="$(printf '%d' "'$p_char")"

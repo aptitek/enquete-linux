@@ -24,15 +24,16 @@ assert_eq() {
   fi
 }
 
-test_etape_1() {
+verify_etape_1() {
   local base="$1"
   local badge="${base}/01_vestibule/.cache_badge/.badge_07.txt"
   local flag_1
   flag_1="$(grep -E '^}' "$badge" | rev)"
+  assert_eq "Etape 1 format" "APTI{" "${flag_1:0:5}"
   "$VERIFIER" 1 "$flag_1"
 }
 
-test_etape_2() {
+verify_etape_2() {
   local base="$1"
   local work="${base}/02_archives_maquillees"
   local mime_1
@@ -49,10 +50,11 @@ test_etape_2() {
   b64_line="$(zcat "${work}/preuve_finale.bin" | grep -E '^[A-Za-z0-9+/=]{20,}$')"
   local flag_2
   flag_2="$(printf '%s' "$b64_line" | base64 -d)"
+  assert_eq "Etape 2 format" "APTI{" "${flag_2:0:5}"
   "$VERIFIER" 2 "$flag_2"
 }
 
-test_etape_3() {
+verify_etape_3() {
   local base="$1"
   local sas="${base}/03_chambre_forte/sas_securise"
   if (cd "$sas" 2>/dev/null); then
@@ -65,10 +67,11 @@ test_etape_3() {
   rot_line="$(grep -E '^NCGV\{' "${sas}/dossier_scelle.txt")"
   local flag_3
   flag_3="$(printf '%s' "$rot_line" | tr 'A-Za-z' 'N-ZA-Mn-za-m')"
+  assert_eq "Etape 3 format" "APTI{" "${flag_3:0:5}"
   "$VERIFIER" 3 "$flag_3"
 }
 
-test_etape_4() {
+verify_etape_4() {
   local base="$1"
   local dir="${base}/04_inodes_et_liens"
   local twin
@@ -86,7 +89,7 @@ test_etape_4() {
   "$VERIFIER" 4 "$flag_4"
 }
 
-test_etape_5() {
+verify_etape_5() {
   local base="$1"
   local dir="${base}/05_sabotage_config"
   local diff_line
@@ -96,10 +99,11 @@ test_etape_5() {
   token="$(printf '%s' "$diff_line" | awk '{print $NF}')"
   local flag_5
   flag_5="$(printf '%s' "$token" | rev | base64 -d)"
+  assert_eq "Etape 5 format" "APTI{" "${flag_5:0:5}"
   "$VERIFIER" 5 "$flag_5"
 }
 
-test_etape_6_and_7() {
+verify_etape_6_and_7() {
   local base="$1"
   local dir6="${base}/06_flux_et_journaux"
   local cle_line
@@ -151,12 +155,12 @@ main() {
   tar -xzf "$ARCHIVE" -C "$TEST_DIR"
   local base="${TEST_DIR}/enquete_eclipse"
 
-  test_etape_1 "$base"
-  test_etape_2 "$base"
-  test_etape_3 "$base"
-  test_etape_4 "$base"
-  test_etape_5 "$base"
-  test_etape_6_and_7 "$base"
+  verify_etape_1 "$base"
+  verify_etape_2 "$base"
+  verify_etape_3 "$base"
+  verify_etape_4 "$base"
+  verify_etape_5 "$base"
+  verify_etape_6_and_7 "$base"
 
   printf 'Toutes les 7 etapes et assertions ont reussi !\n'
 }
